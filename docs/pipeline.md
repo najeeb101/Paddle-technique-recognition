@@ -2,7 +2,7 @@
 
 How the code turns the PadelTracker100 labels into a reference and a score, step by step. Status as of 2026-11-21. Design intent is in [design.md](design.md); numbers are in [measurements.md](measurements.md) and [results.md](results.md).
 
-Setup (Windows, Python 3.14 via the `py` launcher): `py -m pip install numpy opencv-python pytest scipy ultralytics mediapipe matplotlib fastapi uvicorn python-multipart`, plus ffmpeg on the PATH for the H.264 overlay. The dataset lives outside the repo (`C:\Users\ACER\datasets\padeltracker100\extracted`, labels in `labels/`); `data/` is git-ignored. Tests: `py -m pytest -q` (83 pass).
+Setup (Windows, Python 3.14 via the `py` launcher): `py -m pip install numpy opencv-python pytest scipy ultralytics mediapipe matplotlib fastapi uvicorn python-multipart`, plus ffmpeg on the PATH for the H.264 overlay. With an NVIDIA GPU, replace the CPU build of PyTorch (pip installs it by default): `py -m pip install --force-reinstall --no-deps torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cu132` (check `nvidia-smi` supports CUDA 13.2). On an RTX 4060 laptop this took pose from about 70 s to about 10 s per 3 s 1080p clip; Ultralytics picks the GPU by itself. The dataset lives outside the repo (`C:\Users\ACER\datasets\padeltracker100\extracted`, labels in `labels/`); `data/` is git-ignored. Tests: `py -m pytest -q` (83 pass).
 
 ## Steps in run order
 
