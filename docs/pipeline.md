@@ -2,7 +2,7 @@
 
 How the code turns the PadelTracker100 labels into a reference and a score, step by step. Status as of 2026-11-21. Design intent is in [design.md](design.md); numbers are in [measurements.md](measurements.md) and [results.md](results.md).
 
-Setup (Windows, Python 3.14 via the `py` launcher): `py -m pip install numpy opencv-python pytest scipy ultralytics mediapipe matplotlib fastapi uvicorn python-multipart`, plus ffmpeg on the PATH for the H.264 overlay. With an NVIDIA GPU, replace the CPU build of PyTorch (pip installs it by default): `py -m pip install --force-reinstall --no-deps torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cu132` (check `nvidia-smi` supports CUDA 13.2). On an RTX 4060 laptop this took pose from about 70 s to about 10 s per 3 s 1080p clip; Ultralytics picks the GPU by itself. The dataset lives outside the repo (`C:\Users\ACER\datasets\padeltracker100\extracted`, labels in `labels/`); `data/` is git-ignored. Tests: `py -m pytest -q` (83 pass).
+Setup (Windows, Python 3.14 via the `py` launcher): `py -m pip install numpy opencv-python pytest scipy ultralytics mediapipe matplotlib fastapi uvicorn python-multipart`, plus ffmpeg on the PATH for the H.264 overlay. With an NVIDIA GPU, replace the CPU build of PyTorch (pip installs it by default): `py -m pip install --force-reinstall --no-deps torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cu132` (check `nvidia-smi` supports CUDA 13.2). On an RTX 4060 laptop this took pose from about 70 s to about 10 s per 3 s 1080p clip; Ultralytics picks the GPU by itself. The dataset lives outside the repo (`C:\Users\ACER\datasets\padeltracker100\extracted`, labels in `labels/`); `data/` is git-ignored. Tests: `py -m pytest -q` (87 pass).
 
 ## Steps in run order
 
@@ -65,7 +65,7 @@ Method (`fix_lr_flips`, `fix_lr_all`): a two-state Viterbi over the frames of a 
 5. Align every stroke to the medoid, average along the warping paths per step: mean and std.
 6. Std floor: 0.25 times each feature's overall scale, so a step where strokes happen to agree does not get a near-zero band.
 
-Counts: 174 forehand strokes (187 minus the 13 suspects) and 155 backhand.
+Counts (shipped references, ball hitter rule): 125 forehand strokes (the 13 label suspects excluded) and 128 backhand.
 
 ## Scoring (padel/scoring.py)
 
@@ -84,7 +84,7 @@ Start the app with `py -m padel.server` and open the printed address on a phone 
 
 | Stage | Code | What it does |
 |---|---|---|
-| Pose | `padel/pose.py` (`clip_keypoints`) | Decode, YOLO11-pose, keep the largest person (warning if more than one), mask confidence below 0.3, fill gaps up to 3 frames, Savitzky-Golay smoothing (window 7, order 2). Missing points are NaN with conf 0 |
+| Pose | `padel/pose.py` (`clip_keypoints`) | Decode, YOLO11-pose, follow one player: the largest person when first seen, then the box overlapping the last one most (IoU at least 0.1), the largest again after 15 frames lost (warnings if more than one person or the player is lost), mask confidence below 0.3, fill gaps up to 3 frames, Savitzky-Golay smoothing (window 7, order 2). Missing points are NaN with conf 0 |
 | Left/right fix and features | `fix_lr_all`, `stroke_features` | Same code as the pro strokes, so reference and player match |
 | Swings | `padel/swings.py` (`detect_swings`) | Racket wrist speed, 5-frame moving average, peaks above 3x the clip median and 2 torso lengths per second, at least 0.8 s apart; window to where speed drops below 1.5x the median, at most 0.7 s each side |
 | Scoring | `padel/analyze.py` (`analyze_keypoints`) | Each swing with the racket arm seen in at least half its frames goes to `score_stroke`; feedback becomes plain sentences. Failures instead of scores: `clip_too_long` (over 20 s), `no_person`, `no_swing`, `low_pose_quality` |

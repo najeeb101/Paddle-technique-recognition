@@ -32,7 +32,7 @@ cannot be added at the end.
 
 ## Progress (updated 2026-11-20)
 
-Python pipeline from pro data to a score exists and is tested (62 tests, `py -m pytest -q`). The phone app runs end to end (`py -m padel.server`) but has not yet been tried on a real padel clip. The score does not yet separate strokes well enough to ship.
+Python pipeline from pro data to a score exists and is tested (87 tests, `py -m pytest -q`). The phone app runs end to end (`py -m padel.server`) but has not yet been tried on a real padel clip. The score does not yet separate strokes well enough to ship.
 
 ### Done
 
@@ -47,7 +47,7 @@ Python pipeline from pro data to a score exists and is tested (62 tests, `py -m 
 | Day 5 features and curves | Done: 10 features, curves coherent after the left/right fix, 259 strokes (342 before the ball hitter rule) | `padel/features.py`, `scripts/build_stroke_features.py` |
 | Left/right pose swaps | Fixed: the model swaps sides mid-stroke, shoulders and hips separately (127 of 342 strokes touched) | `fix_lr_all` in `padel/features.py` |
 | Forehand label check | Done: 13 of 187 forehands flagged, excluded from the reference | `docs/label-suspects.md` |
-| Day 6-7 DTW, resampling, medoid reference | Done: 174 forehand and 155 backhand strokes, 60 steps, contact at step 40 | `padel/reference.py`, `reference/*.npz` |
+| Day 6-7 DTW, resampling, medoid reference | Done: 125 forehand and 128 backhand strokes, 60 steps, contact at step 40 | `padel/reference.py`, `reference/*.npz` |
 | Day 8 scoring | Built per design 7.3, `wrist_speed` left out (circular) | `padel/scoring.py` |
 | Day 9 first hold-out check | Run; weak (below) | `scripts/eval_holdout.py` |
 | Day 11 phone clip pose pipeline | Done: decode, pose, pick person, clean, fill gaps, smooth | `padel/pose.py`, `scripts/clip_to_keypoints.py` |

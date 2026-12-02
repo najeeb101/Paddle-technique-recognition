@@ -86,7 +86,7 @@ The MATLAB track is conditional and not started.
 
 ## Current status (2026-11-20)
 
-The specification and plan are in `docs/`; `docs/project-plan.md` has the full done and left lists. Implemented (`padel/`, `scripts/`, `tests/`, 62 tests):
+The specification and plan are in `docs/`; `docs/project-plan.md` has the full done and left lists. Implemented (`padel/`, `scripts/`, `tests/`, 87 tests):
 
 - PadelTracker100 loaders and stroke-window grouping (575 windows: 293 forehand, 282 backhand)
 - A position-based four-player tracker; per-window hitter and contact frame
@@ -98,7 +98,7 @@ The specification and plan are in `docs/`; `docs/project-plan.md` has the full d
 - Phone app: swing detection on clips, `analyze_clip` (result JSON with failure codes), H.264 skeleton overlay, FastAPI server and phone page
 - Per-stage latency and YOLO11 size benchmark (`docs/measurements.md`); model choice explained in `docs/model-choice.md`
 
-Scoring (2026-11-21): held-out strokes score higher against their own type in 86% (forehand) and 65% (backhand) of cases. Flawed-stroke AUC is 0.53 to 0.64; a single-feature oracle reaches only 0.47 to 0.78 at these fault sizes, so the professionals' own spread looks like the limit (`docs/results.md` 6b).
+Scoring (shipped references: ball hitter rule, zoomed YOLO poses, hip mask): held-out strokes score higher against their own type in about 96% (forehand) and 89% (backhand) of cases (seeds 0-4). Flawed-stroke AUC is 0.49 to 0.67; a single-feature oracle reaches only 0.47 to 0.78 at these fault sizes, so the professionals' own spread looks like the limit (`docs/results.md` 6b, 6f).
 
 Not done: trying the phone app on a real padel clip, own-clip evaluation, failure log, report.
 Still open: rights to use the professional match video, written confirmation of the instructor's approval, the phone-app vs "camera sensor connected to MATLAB" question, and a fifth member.

@@ -28,10 +28,10 @@ Decision: use YOLO11-pose as the main model for the pro footage. Re-test MediaPi
 | Strokes with features | 259 (131 forehand, 128 backhand); 342 with the old hitter rule |
 | Strokes with a left/right swap corrected | 127 of 342; 9 strokes (10 frames) still show a hip flip |
 | Missing share per feature | elbow angle 11.8%, wrist height 10.5%, wrist speed 17.4%, shoulder angle 4.0%, others under 2% |
-| Reference | 174 forehand and 155 backhand strokes, 60 steps, contact at step 40; build time about 50 s |
-| Mean std per feature, forehand | elbow 38, shoulder angle 33, knee 26-27, shoulder rotation 25, hip rotation 18, separation 21, torso lean 21 degrees; wrist height 0.4 torso lengths |
-| Hold-out (seed 0, 80/20) | forehand 94.0 vs 88.6 on the wrong type (80% correct ordering); backhand 94.9 vs 92.7 (61%) |
-| Tests | 37 passing |
+| Reference | 125 forehand and 128 backhand strokes (shipped: ball hitter rule, zoomed YOLO poses, hip mask), 60 steps, contact at step 40; build time about 50 s (measured on the older 174/155 build) |
+| Mean std per feature, forehand (older 174/155 build) | elbow 38, shoulder angle 33, knee 26-27, shoulder rotation 25, hip rotation 18, separation 21, torso lean 21 degrees; wrist height 0.4 torso lengths |
+| Hold-out (seeds 0-4, 80/20, shipped setup) | own type scores higher: forehand about 96% (88-100), backhand about 89% (77-100); results.md 6f |
+| Tests | 87 passing |
 
 Not yet measured: hitter accuracy, contact error in frames, keypoint availability on phone clips, pose-to-score latency.
 
