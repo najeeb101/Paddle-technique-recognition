@@ -12,6 +12,8 @@ from pathlib import Path
 import numpy as np
 
 from .features import FEATURES, fix_lr_all, stroke_features
+from .advice import coaching_advice
+from .presentation import aspect_scores, comparison_curves
 from .scoring import Deviation, load_reference, score_stroke
 from .swings import detect_swings, swing_speed
 
@@ -89,14 +91,17 @@ def analyze_keypoints(kp: np.ndarray, fps: float, hand: str, stroke_type: str, r
         if frac < WARN_ARM_FRACTION:
             out["warnings"].append(f"Pose tracking was unreliable on the swing at frame {contact} "
                                    f"({100 * frac:.0f}% of frames). Result may be wrong.")
+        reported_scores = {k: round(v, 2) for k, v in r.feature_scores.items()}
         out["strokes"].append(dict(
             start_frame=int(start), contact_frame=int(contact), end_frame=int(end),
             score=round(r.score, 1),
             confidence=round(min(r.coverage, frac), 2),
-            feature_scores={k: round(v, 2) for k, v in r.feature_scores.items()},
+            feature_scores=reported_scores,
+            aspect_scores=aspect_scores(reported_scores),
+            comparison=comparison_curves(feat[start:end + 1], contact - start, ref, reported_scores),
             feedback=[dict(feature=d.feature, phase=d.phase, direction=d.direction, size=round(d.size, 2),
                            unit={"wrist_height": "torso lengths", "timing": "seconds"}.get(d.feature, "degrees"),
-                           text=feedback_text(d)) for d in r.deviations],
+                           text=feedback_text(d), **coaching_advice(d, stroke_type)) for d in r.deviations],
             pose_quality=dict(frames=int(end - start + 1), confident_fraction=round(frac, 2)),
         ))
     if not out["strokes"]:

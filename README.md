@@ -103,7 +103,12 @@ Scoring (shipped references: ball hitter rule, zoomed YOLO poses, hip mask): hel
 Not done: trying the phone app on a real padel clip, own-clip evaluation, failure log, report.
 Still open: rights to use the professional match video, written confirmation of the instructor's approval, the phone-app vs "camera sensor connected to MATLAB" question, and a fifth member.
 
-Run: `py -m pip install numpy opencv-python pytest scipy ultralytics mediapipe matplotlib fastapi uvicorn python-multipart`, then `py -m pytest -q`.
+Run: `py -m pip install numpy opencv-python pytest scipy ultralytics mediapipe matplotlib fastapi uvicorn python-multipart reportlab`, then `py -m pytest -q`.
+
+Results also include four aspect scores, practical advice with expandable drills, movement comparison
+curves, and separate PDF report / analysed-video downloads. These additions keep the existing overall
+score and analysis decisions unchanged. Coaching sources and the presentation calculations are recorded
+in `docs/advice-sources.md`.
 
 Phone app: put `yolo11m-pose.pt` in a `models/` folder next to the repo (or set `PADEL_WEIGHTS`), have ffmpeg on the PATH,
 run `py -m padel.server`, and open the printed address on a phone on the same Wi-Fi.

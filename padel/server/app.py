@@ -12,6 +12,7 @@ import threading
 import time
 import traceback
 import uuid
+from datetime import datetime, timezone
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -56,11 +57,13 @@ def create_app(analyzer=None, workdir=None, keep_uploads: bool = False) -> FastA
 
     def worker():
         while (item := todo.get()) is not None:
-            job, video, hand, stroke_type, skeleton_only = item
+            job, video, hand, stroke_type, skeleton_only, recording_name = item
             update(job, state="running", stage="starting")
             try:
                 result, overlay = analyzer(video, hand, stroke_type, workdir / job, lambda s: update(job, stage=s),
                                            skeleton_only=skeleton_only)
+                result["recording_name"] = recording_name
+                result["analysed_at"] = datetime.now(timezone.utc).isoformat()
                 outcome = dict(state="done", stage=None, result=result, video=str(overlay) if overlay else None)
             except Exception:  # any crash becomes a readable job error, never a dead server
                 traceback.print_exc()  # full details stay in the server window
@@ -105,7 +108,7 @@ def create_app(analyzer=None, workdir=None, keep_uploads: bool = False) -> FastA
             shutil.copyfileobj(video.file, fh)
         with lock:
             jobs[job] = dict(state="queued", stage=None)
-        todo.put((job, path, hand, stroke_type, skeleton_only))
+        todo.put((job, path, hand, stroke_type, skeleton_only, Path(video.filename or "clip").name))
         return {"job_id": job}
 
     @app.get("/status/{job}")
@@ -126,5 +129,31 @@ def create_app(analyzer=None, workdir=None, keep_uploads: bool = False) -> FastA
         if j["state"] != "done" or not j.get("video"):
             raise HTTPException(404, "No overlay video for this job")
         return FileResponse(j["video"], media_type="video/mp4")
+
+    @app.get("/download/video/{job}")
+    def download_video(job: str):
+        j = get(job)
+        if j["state"] != "done" or not j.get("video"):
+            raise HTTPException(404, "No overlay video for this job")
+        return FileResponse(j["video"], media_type="video/mp4", filename=f"padel-{job}.mp4")
+
+    @app.get("/report/{job}")
+    def report(job: str):
+        j = get(job)
+        if j["state"] != "done":
+            raise HTTPException(409, "Result not ready")
+        if j["result"].get("failure") or not j["result"].get("strokes"):
+            raise HTTPException(404, "No scored stroke available for this report")
+        target = workdir / job / "report.pdf"
+        if not target.exists():
+            from padel.report import build_report
+            # Concurrent downloads use distinct temporary files, then atomically publish the PDF.
+            temporary = target.with_name(f"report-{uuid.uuid4().hex}.tmp")
+            try:
+                build_report(j["result"], temporary)
+                temporary.replace(target)
+            finally:
+                temporary.unlink(missing_ok=True)
+        return FileResponse(target, media_type="application/pdf", filename=f"padel-{job}.pdf")
 
     return app

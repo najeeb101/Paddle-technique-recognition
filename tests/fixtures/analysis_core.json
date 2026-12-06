@@ -1,0 +1,234 @@
+{
+  "right-forehand": {
+    "hand": "right",
+    "stroke_type": "forehand",
+    "fps": 30.0,
+    "n_swings_found": 1,
+    "strokes": [
+      {
+        "start_frame": 55,
+        "contact_frame": 76,
+        "end_frame": 97,
+        "score": 71.9,
+        "confidence": 1.0,
+        "feature_scores": {
+          "elbow_angle": 0.55,
+          "shoulder_angle": 0.93,
+          "knee_angle_dom": 0.71,
+          "knee_angle_off": 0.78,
+          "shoulder_rotation": 0.99,
+          "hip_rotation": 0.99,
+          "separation": 0.99,
+          "torso_lean": 0.88,
+          "wrist_height": 0.67
+        },
+        "feedback": [
+          {
+            "feature": "elbow_angle",
+            "phase": "before",
+            "direction": "lower",
+            "size": 122.42,
+            "unit": "degrees",
+            "text": "Elbow is about 122 degrees more bent than the professionals before contact."
+          },
+          {
+            "feature": "wrist_height",
+            "phase": "before",
+            "direction": "higher",
+            "size": 0.89,
+            "unit": "torso lengths",
+            "text": "Racket wrist is about 0.9 torso lengths higher than the professionals before contact."
+          },
+          {
+            "feature": "knee_angle_dom",
+            "phase": "before",
+            "direction": "higher",
+            "size": 43.59,
+            "unit": "degrees",
+            "text": "Racket-side knee is about 44 degrees straighter than the professionals before contact."
+          }
+        ],
+        "pose_quality": {
+          "frames": 43,
+          "confident_fraction": 1.0
+        }
+      }
+    ],
+    "warnings": [],
+    "failure": null
+  },
+  "right-backhand": {
+    "hand": "right",
+    "stroke_type": "backhand",
+    "fps": 30.0,
+    "n_swings_found": 1,
+    "strokes": [
+      {
+        "start_frame": 55,
+        "contact_frame": 76,
+        "end_frame": 97,
+        "score": 69.0,
+        "confidence": 1.0,
+        "feature_scores": {
+          "elbow_angle": 0.59,
+          "shoulder_angle": 0.96,
+          "knee_angle_dom": 0.71,
+          "knee_angle_off": 0.56,
+          "shoulder_rotation": 0.97,
+          "hip_rotation": 0.95,
+          "separation": 0.99,
+          "torso_lean": 0.84,
+          "wrist_height": 0.64
+        },
+        "feedback": [
+          {
+            "feature": "knee_angle_off",
+            "phase": "before",
+            "direction": "higher",
+            "size": 48.05,
+            "unit": "degrees",
+            "text": "Other knee is about 48 degrees straighter than the professionals before contact."
+          },
+          {
+            "feature": "elbow_angle",
+            "phase": "before",
+            "direction": "lower",
+            "size": 107.04,
+            "unit": "degrees",
+            "text": "Elbow is about 107 degrees more bent than the professionals before contact."
+          },
+          {
+            "feature": "wrist_height",
+            "phase": "before",
+            "direction": "higher",
+            "size": 0.9,
+            "unit": "torso lengths",
+            "text": "Racket wrist is about 0.9 torso lengths higher than the professionals before contact."
+          }
+        ],
+        "pose_quality": {
+          "frames": 43,
+          "confident_fraction": 1.0
+        }
+      }
+    ],
+    "warnings": [],
+    "failure": null
+  },
+  "left-forehand": {
+    "hand": "left",
+    "stroke_type": "forehand",
+    "fps": 30.0,
+    "n_swings_found": 1,
+    "strokes": [
+      {
+        "start_frame": 55,
+        "contact_frame": 76,
+        "end_frame": 97,
+        "score": 71.9,
+        "confidence": 1.0,
+        "feature_scores": {
+          "elbow_angle": 0.55,
+          "shoulder_angle": 0.93,
+          "knee_angle_dom": 0.71,
+          "knee_angle_off": 0.78,
+          "shoulder_rotation": 0.99,
+          "hip_rotation": 0.99,
+          "separation": 0.99,
+          "torso_lean": 0.88,
+          "wrist_height": 0.67
+        },
+        "feedback": [
+          {
+            "feature": "elbow_angle",
+            "phase": "before",
+            "direction": "lower",
+            "size": 122.42,
+            "unit": "degrees",
+            "text": "Elbow is about 122 degrees more bent than the professionals before contact."
+          },
+          {
+            "feature": "wrist_height",
+            "phase": "before",
+            "direction": "higher",
+            "size": 0.89,
+            "unit": "torso lengths",
+            "text": "Racket wrist is about 0.9 torso lengths higher than the professionals before contact."
+          },
+          {
+            "feature": "knee_angle_dom",
+            "phase": "before",
+            "direction": "higher",
+            "size": 43.59,
+            "unit": "degrees",
+            "text": "Racket-side knee is about 44 degrees straighter than the professionals before contact."
+          }
+        ],
+        "pose_quality": {
+          "frames": 43,
+          "confident_fraction": 1.0
+        }
+      }
+    ],
+    "warnings": [],
+    "failure": null
+  },
+  "left-backhand": {
+    "hand": "left",
+    "stroke_type": "backhand",
+    "fps": 30.0,
+    "n_swings_found": 1,
+    "strokes": [
+      {
+        "start_frame": 55,
+        "contact_frame": 76,
+        "end_frame": 97,
+        "score": 69.0,
+        "confidence": 1.0,
+        "feature_scores": {
+          "elbow_angle": 0.59,
+          "shoulder_angle": 0.96,
+          "knee_angle_dom": 0.71,
+          "knee_angle_off": 0.56,
+          "shoulder_rotation": 0.97,
+          "hip_rotation": 0.95,
+          "separation": 0.99,
+          "torso_lean": 0.84,
+          "wrist_height": 0.64
+        },
+        "feedback": [
+          {
+            "feature": "knee_angle_off",
+            "phase": "before",
+            "direction": "higher",
+            "size": 48.05,
+            "unit": "degrees",
+            "text": "Other knee is about 48 degrees straighter than the professionals before contact."
+          },
+          {
+            "feature": "elbow_angle",
+            "phase": "before",
+            "direction": "lower",
+            "size": 107.04,
+            "unit": "degrees",
+            "text": "Elbow is about 107 degrees more bent than the professionals before contact."
+          },
+          {
+            "feature": "wrist_height",
+            "phase": "before",
+            "direction": "higher",
+            "size": 0.9,
+            "unit": "torso lengths",
+            "text": "Racket wrist is about 0.9 torso lengths higher than the professionals before contact."
+          }
+        ],
+        "pose_quality": {
+          "frames": 43,
+          "confident_fraction": 1.0
+        }
+      }
+    ],
+    "warnings": [],
+    "failure": null
+  }
+}
