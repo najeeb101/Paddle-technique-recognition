@@ -11,7 +11,7 @@ from padel.advice import coaching_advice
 from padel.analyze import analyze_keypoints
 from padel.features import fix_lr_all, stroke_features, swap_lr
 from padel.presentation import aspect_scores, comparison_curves, display_score
-from padel.scoring import DEFAULT_FEATURES, Deviation, load_reference, score_stroke, step_weights
+from padel.scoring import DEFAULT_FEATURES, SOFTNESS, Deviation, load_reference, score_stroke, step_weights
 from padel.server.app import create_app
 from test_analyze import player
 from test_server import upload, wait_until_finished
@@ -31,9 +31,9 @@ def analysed(hand="right", stroke="forehand"):
 
 @pytest.mark.parametrize("hand", ["right", "left"])
 @pytest.mark.parametrize("stroke", ["forehand", "backhand"])
-def test_scoring_formula_is_unchanged_for_the_same_measurements(hand, stroke):
-    # Selection windows intentionally change. Keep the old fixed-window snapshot to independently
-    # verify that the technique formula and reference still produce precisely their old scores.
+def test_legacy_softness_reproduces_the_previous_scores(hand, stroke):
+    # Keep the original fixed-window snapshot and explicitly use its original softness.
+    # Changing the trial default must not hide changes to the reference or other score maths.
     kp = player(150, swing_at=75)
     if hand == "left":
         kp = swap_lr(kp)
@@ -43,7 +43,7 @@ def test_scoring_formula_is_unchanged_for_the_same_measurements(hand, stroke):
     expected = GOLDEN[f"{hand}-{stroke}"]
     for old in expected["strokes"]:
         a, c, b = (old[k] for k in ("start_frame", "contact_frame", "end_frame"))
-        result = score_stroke(feat[a:b + 1], c - a, ref)
+        result = score_stroke(feat[a:b + 1], c - a, ref, softness=2.0)
         assert round(result.score, 1) == old["score"]
         assert {k: round(v, 2) for k, v in result.feature_scores.items()} == old["feature_scores"]
         assert [(d.feature, d.phase, d.direction, round(d.size, 2)) for d in result.deviations] == [
@@ -73,7 +73,7 @@ def test_display_curves_reproduce_feature_scores_after_alignment():
         player_values = np.array(curve["player"])
         # Reference values before display rounding retain the original score's denominator.
         z = (player_values - ref["mean"][:, j]) / ref["std"][:, j]
-        similarity = np.exp(-.5 * (z / 2) ** 2)
+        similarity = np.exp(-.5 * (z / SOFTNESS) ** 2)
         reproduced = np.average(similarity, weights=step_weights()) * 100
         assert reproduced == pytest.approx(curve["score"], abs=.65)
         assert curve["score"] == pytest.approx(stroke["feature_scores"][curve["feature"]] * 100)

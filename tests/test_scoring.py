@@ -67,6 +67,32 @@ def test_small_offset_lowers_score_continuously():
     assert base > small > big
 
 
+def test_trial_preserves_a_reference_match_and_increases_the_fault_penalty():
+    ref = make_ref()
+    exact = ref["mean"].copy()
+    assert score_stroke(exact, 40, ref).score == pytest.approx(100.0)
+    flawed = exact.copy()
+    flawed[:, FEATURES.index("knee_angle_dom")] += 12.0
+    previous = score_stroke(flawed, 40, ref, softness=2.0)
+    trial = score_stroke(flawed, 40, ref)
+    assert trial.feature_scores["knee_angle_dom"] < previous.feature_scores["knee_angle_dom"]
+    assert trial.score < previous.score
+    assert trial.coverage == previous.coverage
+    # Similarity sensitivity must not change the measured deviation or its direction.
+    assert trial.deviations[0] == previous.deviations[0]
+
+
+@pytest.mark.parametrize("spread_fraction", [.25, .5])
+def test_small_variations_remain_high_scoring(spread_fraction):
+    ref = make_ref()
+    feat = ref["mean"].copy()
+    j = FEATURES.index("knee_angle_dom")
+    feat[:, j] += spread_fraction * ref["std"][:, j]
+    result = score_stroke(feat, 40, ref)
+    assert result.feature_scores["knee_angle_dom"] > .94
+    assert result.score > 98
+
+
 def test_worst_mix_weights_the_worst_feature():
     ref = make_ref()
     feat, c = stroke_from(ref, offset=-8.0, col="elbow_angle")

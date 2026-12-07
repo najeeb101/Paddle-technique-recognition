@@ -117,6 +117,10 @@ follow-through are optional context. The score formula and professional referenc
 corrected selection windows can change a clip's score. See `docs/single-stroke-analysis.md` for the
 selection rules, quality checks, and the preparation/occlusion regression case.
 
+The current scoring trial changes only similarity softness from 2.0 to 1.75. Overall weights,
+timing alignment, tracking checks and reference files are unchanged. See
+`docs/scoring-calibration.md` for the comparison with 1.5 and the before/after clip results.
+
 Phone app: put `yolo11m-pose.pt` in a `models/` folder next to the repo (or set `PADEL_WEIGHTS`), have ffmpeg on the PATH,
 run `py -m padel.server`, and open the printed address on a phone on the same Wi-Fi.
 Pipeline order (each script documents its arguments): `build_strokes_index.py`, `infer_hitters.py`, `finalize_index.py`,

@@ -8,8 +8,9 @@ Timing is one more term: when the trunk turns fastest relative to contact (turn_
 own spread. DTW cannot measure this against the averaged reference, whose curves are too blurred to pin a shift.
 Timing is off by default: on validation it did not help (docs/results.md section 6b).
 The overall score mixes the mean of all terms with the mean of the WORST_K lowest, so one clearly wrong feature
-is not hidden by eight normal ones. SOFTNESS and WORST_MIX were chosen on a validation split of
-training strokes only (scripts/tune_scoring.py).
+is not hidden by eight normal ones. The original softness 2.0 and worst mix 0.5 were chosen on
+a training-only validation split. Softness 1.75 is a conservative phone-clip trial; see
+docs/scoring-calibration.md. The aggregation and reference are unchanged.
 """
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ DEFAULT_FEATURES = (
     "shoulder_rotation", "hip_rotation", "separation", "torso_lean", "wrist_height",
 )
 CONTACT_WINDOW = (30, 50)
-SOFTNESS = 2.0
+SOFTNESS = 1.75  # trial: less forgiving than 2.0; 1.5 lowered the sampled normal clips too much
 WORST_MIX = 0.5
 WORST_K = 2
 TIMING = "timing"
