@@ -57,9 +57,9 @@ def test_summary_counts_swings_failures_and_faults(tmp_path):
     assert [x["main"] is not None for x in recs] == [True, True, False]
     assert recs[0]["other_score"] is not None
     text = ev.summarise(recs)
-    assert "| forehand | good | 1 | 1 | 0 | none |" in text
-    assert "| backhand | good | 1 | 0 | 0 | no_swing 1 |" in text
-    assert "| no_shoulder_turn | 1 |" in text and "## Swing thresholds" in text
+    assert "| forehand | normal | 1 | 1 | 0 | none |" in text
+    assert "| backhand | normal | 1 | 0 | 1 | no_swing 1 |" in text
+    assert "| no_shoulder_turn | 1 |" in text and "## Single-stroke selection" in text
 
 
 def test_pose_is_cached_between_runs(tmp_path):
@@ -74,3 +74,26 @@ def test_pose_is_cached_between_runs(tmp_path):
 def test_chance_of_naming_a_feature():
     assert abs(ev.chance_named(1) - 3 / 9) < 1e-9
     assert ev.chance_named(9) == 1.0
+
+
+def test_legacy_cache_without_observation_masks_is_rebuilt(tmp_path):
+    clips = make_set(tmp_path)
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    np.savez_compressed(cache / "a.npz", keypoints=player(150), fps=30, warnings=[])
+    calls = []
+    p = ev.cached_pose(clips / "a.mp4", cache, fake_pose(calls))
+    assert calls == ["a.mp4"] and "observed" in p and "interpolated" in p
+    assert ev.current_cache(cache / "a.npz")
+
+
+def test_batch_does_not_pick_the_fastest_of_multiple_scored_candidates():
+    assert ev.main_stroke({"strokes": [{"contact_frame": 1}, {"contact_frame": 2}]}, None, "right", 30) is None
+
+
+def test_log_accepts_normal_and_intended_error_labels(tmp_path):
+    clips = make_set(tmp_path)
+    path = clips / "clips.csv"
+    path.write_text(path.read_text().replace(",good,", ",normal,").replace(",fault,", ",intended_error,"))
+    rows = ev.read_log(clips)
+    assert [r["form"] for r in rows] == ["good", "fault", "good"]

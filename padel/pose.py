@@ -56,6 +56,34 @@ def smooth_keypoints(kp: np.ndarray, window: int = 7, order: int = 2) -> np.ndar
     return out
 
 
+def prepare_keypoints(raw: np.ndarray, fps: float, min_conf: float = 0.3, max_gap_s: float = 0.1) -> dict:
+    """Clean a clip while retaining which points were observed versus interpolated.
+
+    The time-based gap limit matches three frames at 30 fps. Smoothing never joins the remaining
+    missing runs. Observation masks are kept separately: interpolation is not another observation.
+    """
+    work = np.array(raw, dtype=float, copy=True)
+    observed = np.isfinite(work[..., :2]).all(axis=-1) & (work[..., 2] >= min_conf)
+    # Reject an isolated coordinate that jumps far out and immediately back. Do this before
+    # Savitzky-Golay smoothing can spread a one-frame detector error into a plausible motion.
+    if len(work) >= 3:
+        torso = np.linalg.norm(work[:, [5, 6], :2].mean(axis=1) - work[:, [11, 12], :2].mean(axis=1), axis=1)
+        scale = float(np.nanmedian(torso))
+        if np.isfinite(scale) and scale > 0:
+            before = np.linalg.norm(work[1:-1, :, :2] - work[:-2, :, :2], axis=2) / scale
+            after = np.linalg.norm(work[2:, :, :2] - work[1:-1, :, :2], axis=2) / scale
+            across = np.linalg.norm(work[2:, :, :2] - work[:-2, :, :2], axis=2) / scale
+            spike = (observed[:-2] & observed[1:-1] & observed[2:] &
+                     (np.minimum(before, after) > 22.5 / fps) &
+                     (across < 0.25 * np.minimum(before, after)))
+            observed[1:-1] &= ~spike
+    work[~observed, 2] = 0
+    clean = clean_keypoints(work, min_conf=min_conf, max_gap=max(0, round(max_gap_s * fps)))
+    interpolated = ~observed & np.isfinite(clean[..., :2]).all(axis=-1) & (clean[..., 2] > 0)
+    return dict(keypoints=smooth_keypoints(clean).astype(np.float32), observed=observed,
+                interpolated=interpolated)
+
+
 def largest_person(boxes: np.ndarray) -> int | None:
     """Index of the box (x1, y1, x2, y2) with the largest area, or None when there are no boxes."""
     if len(boxes) == 0:
@@ -154,5 +182,4 @@ def clip_keypoints(video: str | Path, weights: str | Path):
     """Full day-11 pipeline for one clip. Returns dict(raw, keypoints, fps, warnings)."""
     fps, frames = video_frames(video)
     raw, warnings = extract_keypoints(frames, yolo_detector(weights))
-    keypoints = smooth_keypoints(clean_keypoints(raw)).astype(np.float32)
-    return dict(raw=raw, keypoints=keypoints, fps=fps, warnings=warnings)
+    return dict(raw=raw, fps=fps, warnings=warnings, **prepare_keypoints(raw, fps))

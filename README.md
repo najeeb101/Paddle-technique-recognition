@@ -110,6 +110,13 @@ curves, and separate PDF report / analysed-video downloads. These additions keep
 score and analysis decisions unchanged. Coaching sources and the presentation calculations are recorded
 in `docs/advice-sources.md`.
 
+The clip analyser now selects one intended stroke, rather than scoring each wrist-speed peak. Brief
+tracking gaps are marked separately from observations; long gaps cannot create a contact peak, and a
+stroke with unreliable racket-arm tracking around the main action is not graded. Preparation and
+follow-through are optional context. The score formula and professional references are unchanged, but
+corrected selection windows can change a clip's score. See `docs/single-stroke-analysis.md` for the
+selection rules, quality checks, and the preparation/occlusion regression case.
+
 Phone app: put `yolo11m-pose.pt` in a `models/` folder next to the repo (or set `PADEL_WEIGHTS`), have ffmpeg on the PATH,
 run `py -m padel.server`, and open the printed address on a phone on the same Wi-Fi.
 Pipeline order (each script documents its arguments): `build_strokes_index.py`, `infer_hitters.py`, `finalize_index.py`,

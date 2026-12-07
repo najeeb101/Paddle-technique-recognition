@@ -6,6 +6,29 @@ import numpy as np
 from .features import L_HIP, L_SH, R_HIP, R_SH, R_WR, as_right_handed
 
 
+def smooth_speed(speed: np.ndarray, fps: float, window: int = 5, max_gap_s: float = 0.1) -> np.ndarray:
+    """Fill only bounded short speed gaps, then smooth each finite run separately.
+
+    Long gaps and clip edges stay missing. In particular, an occluded wrist cannot acquire an
+    artificial peak from interpolation across the whole clip.
+    """
+    from .pose import _runs
+
+    s = np.asarray(speed, dtype=float).copy()
+    for a, b in _runs(~np.isfinite(s)):
+        if a > 0 and b < len(s) and b - a <= round(max_gap_s * fps):
+            s[a:b] = np.linspace(s[a - 1], s[b], b - a + 2)[1:-1]
+    out = np.full(len(s), np.nan)
+    window = max(1, int(window))
+    for a, b in _runs(np.isfinite(s)):
+        if b - a < 3:
+            continue
+        left = window // 2
+        padded = np.pad(s[a:b], (left, window - 1 - left), mode="edge")
+        out[a:b] = np.convolve(padded, np.ones(window) / window, mode="valid")
+    return out
+
+
 def swing_speed(kp: np.ndarray, hand: str, fps: float) -> np.ndarray:
     """Racket wrist speed relative to the body centre (mid shoulders and hips), torso lengths per second.
 
@@ -30,14 +53,11 @@ def detect_swings(speed: np.ndarray, fps: float, peak_factor: float = 3.0, low_f
     only the highest. Contact is the peak; the window runs out to where speed drops below `low_factor` x the
     median, at most `max_side_s` each side. The thresholds are proposals to check on real clips.
     """
-    s = np.asarray(speed, dtype=float)
+    s = smooth_speed(speed, fps, smooth)
     ok = np.isfinite(s)
     if ok.sum() < 3:
         return []
-    t = np.arange(len(s))
-    s = np.interp(t, t[ok], s[ok])
-    s = np.convolve(s, np.ones(smooth) / smooth, mode="same")
-    med = float(np.median(s))
+    med = float(np.nanmedian(s))
     high, low = max(peak_factor * med, min_peak), low_factor * med
     peaks = [i for i in range(1, len(s) - 1) if s[i] >= s[i - 1] and s[i] > s[i + 1] and s[i] > high]
     gap, side = round(min_gap_s * fps), round(max_side_s * fps)
@@ -48,10 +68,10 @@ def detect_swings(speed: np.ndarray, fps: float, peak_factor: float = 3.0, low_f
     swings = []
     for c in sorted(kept):
         a = c
-        while a > 0 and c - a < side and s[a] >= low:
+        while a > 0 and c - a < side and np.isfinite(s[a - 1]) and s[a] >= low:
             a -= 1
         b = c
-        while b < len(s) - 1 and b - c < side and s[b] >= low:
+        while b < len(s) - 1 and b - c < side and np.isfinite(s[b + 1]) and s[b] >= low:
             b += 1
         swings.append((a, c, b))
     return swings

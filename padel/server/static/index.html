@@ -75,9 +75,6 @@
 
   /* result */
   video { width: 100%; border-radius: 10px; background: var(--glass); display: block; }
-  .tabs { display: flex; gap: 8px; margin: 14px 0 0; flex-wrap: wrap; }
-  .tabs button { width: auto; padding: 8px 14px; font-size: .95rem; }
-  .tabs button[aria-selected="true"] { background: var(--line); color: var(--glass); }
   .score { display: flex; align-items: flex-end; gap: 14px; margin: 18px 0 4px; }
   .score b { font: 700 7.5rem/.8 var(--display); color: var(--ball); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
   .score span { font: 500 1.6rem/1 var(--display); color: var(--mist); padding-bottom: 8px; }
@@ -175,7 +172,7 @@
         <label class="file-btn primary">Record a clip<input type="file" accept="video/*" capture="environment" data-clip></label>
         <label class="file-btn">Choose from gallery<input type="file" accept="video/*" data-clip></label>
       </div>
-      <p class="note">Keep it under 20 seconds, with one or two strokes. The video is deleted from the laptop after it is analysed.</p>
+      <p class="note">Keep it under 20 seconds. The video is deleted from the laptop after it is analysed.</p>
     </section>
   </form>
 
@@ -202,7 +199,6 @@
   <section id="result" hidden>
     <h2><span class="n">3</span> <span>Your <span id="r-stroke">forehand</span></span></h2>
     <video id="r-video" controls playsinline muted loop></video>
-    <div class="tabs" id="r-tabs" role="tablist" aria-label="Swings found"></div>
     <div class="score"><b id="r-score">0</b><span>out of 100</span></div>
     <p class="meaning">How similar this swing is to the professional reference. It is not a verdict on right or wrong technique.</p>
     <div id="r-warnings"></div>
@@ -305,6 +301,7 @@ async function finish(job) {
     return problem("Couldn't load the result", "Please try the clip again.");
   }
   if (r.failure) return problem("Couldn't score this clip", r.failure.message);
+  if (!r.strokes || r.strokes.length !== 1) return problem("Couldn't score this clip", "We couldn't identify the main stroke clearly. Try another clip.");
   $("#r-stroke").textContent = r.stroke_type;
   $("#r-video").src = `/video/${job}`;
   $("#r-report").href = `/report/${encodeURIComponent(job)}`;
@@ -312,24 +309,13 @@ async function finish(job) {
   $("#r-comparisons").open = false;
   const warn = $("#r-warnings");
   warn.replaceChildren(...r.warnings.map((w) => Object.assign(document.createElement("p"), { className: "warn", textContent: w })));
-  const tabs = $("#r-tabs");
-  tabs.replaceChildren();
-  if (r.strokes.length > 1) {
-    r.strokes.forEach((s, i) => {
-      const b = Object.assign(document.createElement("button"), { type: "button", textContent: `Swing ${i + 1}` });
-      b.setAttribute("role", "tab");
-      b.onclick = () => pick(r, i, job);
-      tabs.append(b);
-    });
-  }
-  pick(r, 0, job);
+  displayStroke(r);
   show("result");
 }
 
-function pick(r, i, job) {
-  const s = r.strokes[i];
+function displayStroke(r) {
+  const s = r.strokes[0];
   selectedStroke = s;
-  document.querySelectorAll("#r-tabs button").forEach((b, k) => b.setAttribute("aria-selected", String(k === i)));
   $("#r-score").textContent = Math.round(s.score);
   $("#r-fixes").replaceChildren(...s.feedback.map(feedbackCard));
   $("#r-aspects").replaceChildren(...(s.aspect_scores || []).map((a) => {

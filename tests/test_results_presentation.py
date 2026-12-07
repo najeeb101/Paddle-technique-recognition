@@ -9,9 +9,9 @@ from fastapi.testclient import TestClient
 
 from padel.advice import coaching_advice
 from padel.analyze import analyze_keypoints
-from padel.features import swap_lr
+from padel.features import fix_lr_all, stroke_features, swap_lr
 from padel.presentation import aspect_scores, comparison_curves, display_score
-from padel.scoring import DEFAULT_FEATURES, Deviation, load_reference, step_weights
+from padel.scoring import DEFAULT_FEATURES, Deviation, load_reference, score_stroke, step_weights
 from padel.server.app import create_app
 from test_analyze import player
 from test_server import upload, wait_until_finished
@@ -31,17 +31,24 @@ def analysed(hand="right", stroke="forehand"):
 
 @pytest.mark.parametrize("hand", ["right", "left"])
 @pytest.mark.parametrize("stroke", ["forehand", "backhand"])
-def test_existing_scores_contact_and_findings_are_unchanged(hand, stroke):
-    result = analysed(hand, stroke)
+def test_scoring_formula_is_unchanged_for_the_same_measurements(hand, stroke):
+    # Selection windows intentionally change. Keep the old fixed-window snapshot to independently
+    # verify that the technique formula and reference still produce precisely their old scores.
+    kp = player(150, swing_at=75)
+    if hand == "left":
+        kp = swap_lr(kp)
+        kp[..., 0] = 1000 - kp[..., 0]
+    feat = stroke_features(fix_lr_all(kp), hand, 30)
+    ref = load_reference(ROOT / "reference" / f"{stroke}.npz")
     expected = GOLDEN[f"{hand}-{stroke}"]
-    for key in ("n_swings_found", "warnings", "failure", "hand", "stroke_type", "fps"):
-        assert result[key] == expected[key]
-    assert len(result["strokes"]) == len(expected["strokes"])
-    for actual, old in zip(result["strokes"], expected["strokes"]):
-        for key in ("score", "confidence", "start_frame", "contact_frame", "end_frame", "feature_scores", "pose_quality"):
-            assert actual[key] == old[key]
-        assert [{key: f[key] for key in previous} for f, previous in zip(actual["feedback"], old["feedback"])] == old["feedback"]
-    json.dumps(result, allow_nan=False)
+    for old in expected["strokes"]:
+        a, c, b = (old[k] for k in ("start_frame", "contact_frame", "end_frame"))
+        result = score_stroke(feat[a:b + 1], c - a, ref)
+        assert round(result.score, 1) == old["score"]
+        assert {k: round(v, 2) for k, v in result.feature_scores.items()} == old["feature_scores"]
+        assert [(d.feature, d.phase, d.direction, round(d.size, 2)) for d in result.deviations] == [
+            (d["feature"], d["phase"], d["direction"], d["size"]) for d in old["feedback"]]
+    json.dumps(analysed(hand, stroke), allow_nan=False)
 
 
 def test_aspect_scores_explain_existing_features_and_leave_missing_aspect_ungraded():
