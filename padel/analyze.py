@@ -87,7 +87,7 @@ def analyze_keypoints(kp: np.ndarray, fps: float, hand: str, stroke_type: str, r
     # Apply precisely the same left/right corrections to the observation masks as to the joints.
     packed = fix_lr_all(np.concatenate([kp, observed[..., None], interpolated[..., None]], axis=-1))
     kp, observed, interpolated = packed[..., :3], packed[..., 3].astype(bool), packed[..., 4].astype(bool)
-    selection = select_stroke(kp, fps, hand)
+    selection = select_stroke(kp, fps, hand, observed=observed)
     out["selection"] = selection.diagnostics
     if selection.failure:
         return fail(selection.failure)

@@ -146,3 +146,53 @@ def test_display_rounding_cannot_turn_subthreshold_tracking_into_eligibility():
     accepted, quality = scoring_quality(p["keypoints"], p["observed"], p["interpolated"], (0, 80, 100), 30, "right")
     assert quality["confident_fraction"] == .5  # 50/101 rounds up for display only
     assert not accepted
+
+
+def return_motion(fps=30, confidence=.35, gap=True, elbow_hit=False, first_size=200, return_size=400):
+    """Two forward/return movements; the later wrist track can be unreliable after occlusion.
+
+    Purely synthetic coordinates: no new personal recording or pose cache is checked in.
+    A gently moving elbow keeps this one movement episode across the wrist's missing run.
+    """
+    raw = player(4 * fps)
+    t = np.arange(len(raw)) / fps
+    eased = lambda start, duration: (1 - np.cos(np.pi * np.clip((t - start) / duration, 0, 1))) / 2
+    raw[:, 10, 0] += first_size * eased(.8, .4) - return_size * eased(1.55, .3)
+    raw[:, 8, 0] += 75 * np.clip(t - .6, 0, 1.4)
+    raw[t >= 1.55, 10, 2] = confidence
+    if gap:
+        raw[(t >= 1.35) & (t < 1.55), 10, 2] = .1
+    if elbow_hit:
+        raw[:, 8, 0] -= 280 * eased(1.55, .3)
+    return raw
+
+
+@pytest.mark.parametrize("fps", [30, 60])
+@pytest.mark.parametrize("hand", ["right", "left"])
+def test_uncertain_reacquired_return_does_not_displace_observed_main_action(fps, hand):
+    raw = return_motion(fps)
+    if hand == "left":
+        raw = swap_lr(raw)
+        raw[..., 0] = 1200 - raw[..., 0]
+    result = analyse(raw, hand, fps)
+    assert result["failure"] is None
+    assert abs(result["strokes"][0]["contact_frame"] / fps - 1.) < .1
+    assert result["selection"]["initial_contact_frame"] / fps > 1.5
+    assert result["selection"]["contact_refined"]
+
+
+@pytest.mark.parametrize("confidence,gap,elbow_hit", [(.9, True, False), (.35, False, False), (.35, True, True)])
+@pytest.mark.parametrize("fps", [30, 60])
+def test_later_action_kept_when_reacquisition_is_not_weak_or_elbow_supports_it(confidence, gap, elbow_hit, fps):
+    result = analyse(return_motion(fps, confidence=confidence, gap=gap, elbow_hit=elbow_hit), fps=fps)
+    assert result["failure"] is None
+    assert result["strokes"][0]["contact_frame"] / fps > 1.5
+    assert not result["selection"]["contact_refined"]
+
+
+@pytest.mark.parametrize("fps", [30, 60])
+def test_unreliable_reacquisition_does_not_force_a_hit_when_no_supported_peak_remains(fps):
+    raw = return_motion(fps, first_size=20, return_size=110)
+    prep = prepare_keypoints(raw, fps)
+    selected = select_stroke(prep["keypoints"], fps, "right", observed=prep["observed"])
+    assert selected.failure == "unclear_swing" and selected.window is None

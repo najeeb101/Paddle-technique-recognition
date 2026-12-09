@@ -34,9 +34,42 @@ Initial heuristics, to evaluate on more footage:
 - Integrated activity above the lower threshold ranks episodes. Shoulder-line movement contributes
   at most 15 percent extra support; it is not required. If a second separated episode has at least
   75 percent of the strongest episode's support, the clip is reported as unclear.
-- The main-action anchor is the strongest supported short neighbourhood. It remains an approximate
-  motion anchor, not verified ball contact. Context extends by 0.1 seconds around the active episode,
-  capped at 0.7 seconds on either side of the anchor, consistent with the existing reference window.
+- The provisional main-action anchor is the strongest supported short neighbourhood. The selected
+  episode's competing peaks are checked for an uncertain joint reacquisition as described below.
+  The final anchor remains approximate motion evidence, not verified ball contact. Context extends
+  by 0.1 seconds around the active episode, capped at 0.7 seconds on either side of the final anchor.
+
+### Uncertain reacquisition peaks
+
+A wrist can disappear during the forward action and return during recovery with an exaggerated or
+uncertain movement estimate. Previously, that later peak could replace the actual hitting movement
+within the same episode. Selection now receives the observed mask and records supported local peaks
+inside the chosen episode before finalising the anchor. Episode ranking itself is unchanged.
+
+The correction is deliberately limited:
+
+- A joint must have returned after a bounded missing run longer than 0.1 seconds. Initial acquisition
+  at the start of a clip and short filled gaps do not trigger this rule.
+- A candidate's neighbourhood (about 0.1 seconds either side) must overlap the first 0.15 seconds
+  after that return, and its median directly observed joint confidence must be below 0.5.
+- Only that joint's movement contribution is multiplied by its local observed confidence. The
+  other arm signal remains available. These confidence values are supporting detector evidence,
+  not calibrated probabilities of correct tracking and not deductions from technique scores.
+- Only when the original winning peak has such a reduced joint does the selector reconsider its
+  competitors using this adjusted support. Otherwise it keeps the original anchor exactly. It
+  does not globally choose the most visible movement or always choose the earliest peak.
+- The winning support must still exceed the existing high threshold. If no supported peak remains,
+  the clip is unclear rather than forced to produce a hit. Existing scoring-coverage checks then
+  apply independently to whichever action was selected.
+
+This is a conservative guard against a particular uncertain-return failure, not a semantic classifier
+of forward swing versus recovery. Well-tracked recovery can still be a difficult case. No compulsory
+preparation or follow-through, fixed image direction, ball tracker or professional-score-based choice
+has been introduced. It cannot prove the precise physical collision time.
+
+Diagnostics include `initial_contact_frame`, `contact_candidates` with original/adjusted supports
+and reduced joint indices, `contact_refined`, and `selected_contact_frame`. Episode `contact` values
+are provisional peaks; `selected_contact_frame` and the final window hold the final decision.
 
 ## Independent scoring eligibility
 
@@ -77,6 +110,19 @@ later wrist occlusion, including when mirrored left-handed. A separate case keep
 motion detectable while removing the elbow through that action: scoring must stop without falling
 back to preparation. Other tests cover compact strokes, brief gaps, missing facial and non-racket-arm
 points, isolated coordinate spikes, and ambiguous repeated actions.
+
+Synthetic regressions also cover an uncertain later return competing with an earlier action, right-
+and left-handed cases at 30/60 FPS, retaining a reliable later action, retaining locally supported
+elbow motion despite an uncertain wrist, low wrist confidence without reacquisition, and refusing an
+unsupported reacquisition when no plausible action remains. No new personal video/pose cache is
+included in those tests.
+
+On 9 December 2026, 260 tests passed. A local replay of 17 cached recordings changed the late-anchor
+case from frame 51 (1.70 s) to frame 38 (1.27 s), consistent with its visually reviewed hitting interval.
+Its score changed from 82.3 to 80.7 because the selected window/alignment changed. The other 16 cached
+cases retained their selected frames, scores, confidence, findings and outcomes, with no new rejections.
+This is a bounded regression check, not a measured population accuracy. Scoring softness, aggregation,
+references, quality thresholds and missing-feature filling were not changed.
 
 These checks verify intended software behaviour; they do not establish coaching accuracy or that
 all real strokes can be tracked. Further court clips should be reviewed before adjusting thresholds.

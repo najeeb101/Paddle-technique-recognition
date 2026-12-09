@@ -41,7 +41,63 @@ def _bridge_quiet(active: np.ndarray, known: np.ndarray, frames: int) -> np.ndar
     return out
 
 
-def select_stroke(kp: np.ndarray, fps: float, hand: str) -> Selection:
+def _contact_peak(kp: np.ndarray, observed: np.ndarray, wrist: np.ndarray, elbow: np.ndarray,
+                  a: int, b: int, fps: float, hand: str, high: float) -> tuple[int | None, dict]:
+    """Compare supported peaks without letting an unsure reacquisition dominate.
+
+    Ordinary peaks keep their existing motion support. Only a joint recently returning from
+    a long missing run with local observed confidence below .5 has its contribution reduced.
+    Confidence here measures motion evidence, never the player's technique. A reliable elbow
+    can still support a hit when the wrist is uncertain; complete swing phases are not needed.
+    """
+    n = min(b - a, max(3, round(0.1 * fps)))
+    values = np.fmax(wrist[a:b], 1.5 * elbow[a:b])
+    support = np.convolve(values, np.ones(n) / n, mode="same")
+    original = int(np.argmax(support))
+    peaks = set(np.flatnonzero((support >= np.r_[-np.inf, support[:-1]]) &
+                              (support > np.r_[support[1:], -np.inf]) & (support > high)).tolist())
+    peaks.add(original)
+    radius = max(1, round(.1 * fps))
+    recent = max(1, round(.15 * fps))
+    joints = [10, 8] if hand == "right" else [9, 7]
+    reacquired = {}
+    for j in joints:
+        usable = np.isfinite(kp[:, j, :2]).all(axis=1) & (kp[:, j, 2] > 0)
+        mask = np.zeros(len(kp), dtype=bool)
+        for start, end in _runs(~usable):
+            if start > 0 and end < len(kp) and end - start > round(.1 * fps):
+                mask[end:min(len(kp), end + recent + 1)] = True
+        reacquired[j] = mask
+    rows = []
+    for offset in sorted(peaks):
+        c = a + offset
+        lo, hi = max(0, c - radius), min(len(kp), c + radius + 1)
+        factors, reduced = [], []
+        for j in joints:
+            seen = observed[lo:hi, j]
+            conf = float(np.median(kp[lo:hi, j, 2][seen])) if seen.any() else 0.
+            # The speed peak uses neighbouring samples too; inspect the whole local
+            # neighbourhood rather than a single frame at the reacquisition boundary.
+            weak_return = bool(reacquired[j][lo:hi].any() and conf < .5)
+            factors.append(float(np.clip(conf, 0, 1)) if weak_return else 1.)
+            if weak_return:
+                reduced.append(j)
+        evidence = np.fmax(wrist[a:b] * factors[0], 1.5 * elbow[a:b] * factors[1])
+        supported = float(np.convolve(evidence, np.ones(n) / n, mode="same")[offset])
+        rows.append(dict(frame=c, motion_support=round(float(support[offset]), 4),
+                         selection_support=round(supported, 4), reduced_joints=reduced,
+                         _support=supported))
+    initial = next(row for row in rows if row["frame"] == a + original)
+    # Do not globally prefer confidence or the first peak: that can select preparation.
+    best = initial if not initial["reduced_joints"] else max(rows, key=lambda r: (r["_support"], r["motion_support"]))
+    contact = best["frame"] if best["_support"] > high else None
+    for row in rows:
+        row.pop("_support")
+    return contact, dict(initial_contact_frame=a + original, contact_candidates=rows,
+                         contact_refined=contact is not None and contact != a + original)
+
+
+def select_stroke(kp: np.ndarray, fps: float, hand: str, *, observed: np.ndarray | None = None) -> Selection:
     """Find a dominant sustained arm-motion episode; return zero or one window.
 
     Wrist motion is primary, elbow motion supplies independent support during occlusion. Both
@@ -50,6 +106,8 @@ def select_stroke(kp: np.ndarray, fps: float, hand: str) -> Selection:
     """
     if len(kp) < 3:
         return Selection(failure="no_swing")
+    if observed is None:
+        observed = np.isfinite(kp[..., :2]).all(axis=-1) & (kp[..., 2] >= .3)
     p = as_right_handed(kp, hand)
     raw_wrist = swing_speed(kp, hand, fps)
     raw_elbow = _point_speed(p, 8, fps)
@@ -100,7 +158,11 @@ def select_stroke(kp: np.ndarray, fps: float, hand: str) -> Selection:
     # Two similarly strong separated actions are not resolved by choosing the higher score.
     if len(ranked) > 1 and ranked[1]["strength"] >= 0.75 * best["strength"]:
         return Selection(failure="unclear_swing", diagnostics=details)
-    c = best["contact"]
+    c, contact_details = _contact_peak(kp, observed, wrist, elbow, best["start"], best["end"] + 1,
+                                       fps, hand, high)
+    details.update(contact_details)
+    if c is None:
+        return Selection(failure="unclear_swing", diagnostics=details)
     a = max(0, best["start"] - round(0.1 * fps), c - round(0.7 * fps))
     b = min(len(kp) - 1, best["end"] + round(0.1 * fps), c + round(0.7 * fps))
     details["selected_contact_frame"] = c
