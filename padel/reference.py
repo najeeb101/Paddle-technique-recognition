@@ -17,6 +17,16 @@ def fill_nan(x: np.ndarray) -> np.ndarray:
     return out
 
 
+def resample_positions(n_frames: int, contact: int, n: int = N_STEPS,
+                       contact_step: int = CONTACT_STEP) -> np.ndarray:
+    """Original fractional frame positions represented by the unwarped normalized samples."""
+    contact = int(np.clip(contact, 1, n_frames - 2))
+    return np.concatenate([
+        np.linspace(0, contact, contact_step, endpoint=False),
+        np.linspace(contact, n_frames - 1, n - contact_step),
+    ])
+
+
 def resample(feat: np.ndarray, contact: int, n: int = N_STEPS, contact_step: int = CONTACT_STEP) -> np.ndarray:
     """(T,F) features with contact at frame index `contact` -> (n,F), contact at `contact_step`.
 
@@ -24,11 +34,7 @@ def resample(feat: np.ndarray, contact: int, n: int = N_STEPS, contact_step: int
     """
     feat = fill_nan(feat)
     T = len(feat)
-    contact = int(np.clip(contact, 1, T - 2))
-    src = np.concatenate([
-        np.linspace(0, contact, contact_step, endpoint=False),
-        np.linspace(contact, T - 1, n - contact_step),
-    ])
+    src = resample_positions(T, contact, n, contact_step)
     out = np.full((n, feat.shape[1]), np.nan)
     t = np.arange(T)
     for j in range(feat.shape[1]):
@@ -85,15 +91,21 @@ def medoid(seqs: list[np.ndarray], band: int | None = BAND) -> int:
     return int(dist.sum(1).argmin())
 
 
-def align_to(seq: np.ndarray, ref: np.ndarray, band: int | None = BAND) -> np.ndarray:
-    """Warp `seq` onto `ref`'s time axis: for each ref step, the mean of the seq steps matched to it. Shape of ref."""
+def align_to(seq: np.ndarray, ref: np.ndarray, band: int | None = BAND, *,
+             return_path: bool = False) -> np.ndarray | tuple[np.ndarray, list[tuple[int, int]]]:
+    """Warp `seq` onto `ref`'s time axis, averaging the matched source samples.
+
+    With `return_path`, also return the exact (reference step, source step) matches so
+    explanations can retain their original-video provenance. The aligned values are unchanged.
+    """
     _, path = dtw(ref, seq, band)
     out = np.zeros_like(ref)
     cnt = np.zeros(len(ref))
     for j, i in path:
         out[j] += seq[i]
         cnt[j] += 1
-    return out / cnt[:, None]
+    aligned = out / cnt[:, None]
+    return (aligned, path) if return_path else aligned
 
 
 def build_reference(seqs: list[np.ndarray], std_floor: float = 0.25, band: int | None = BAND) -> dict:

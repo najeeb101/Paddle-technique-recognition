@@ -204,6 +204,7 @@
     <div id="r-warnings"></div>
     <div class="aspects" id="r-aspects" aria-label="Scores"></div>
     <h2>Biggest differences from the pros</h2>
+    <p id="r-no-fixes" hidden>No major differences stood out in this clip.</p>
     <ol class="fixes" id="r-fixes"></ol>
     <details class="comparisons" id="r-comparisons">
       <summary>View scores &amp; comparisons</summary>
@@ -318,6 +319,8 @@ function displayStroke(r) {
   selectedStroke = s;
   $("#r-score").textContent = Math.round(s.score);
   $("#r-fixes").replaceChildren(...s.feedback.map(feedbackCard));
+  $("#r-fixes").hidden = !s.feedback.length;
+  $("#r-no-fixes").hidden = !!s.feedback.length;
   $("#r-aspects").replaceChildren(...(s.aspect_scores || []).map((a) => {
     const button = document.createElement("button");
     button.type = "button";

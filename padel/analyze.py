@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 
 from .features import FEATURES, fix_lr_all, stroke_features
-from .advice import coaching_advice
+from .advice import coaching_advice, relevant_deviations
 from .presentation import aspect_scores, comparison_curves
 from .scoring import DEFAULT_FEATURES, Deviation, load_reference, score_stroke
 from .single_stroke import scoring_quality, select_stroke
@@ -51,6 +51,8 @@ def feedback_text(d: Deviation) -> str:
 
 
 def empty_result(clip: str, hand: str, stroke_type: str, fps: float, warnings=()) -> dict:
+    # Multiple people are routine on a court; retain genuine lost-player/poor-tracking notices.
+    warnings = [w for w in warnings if not w.startswith("more than one person in ")]
     return dict(clip=clip, hand=hand, stroke_type=stroke_type, fps=float(fps), n_swings_found=0,
                 strokes=[], warnings=list(warnings), failure=None)
 
@@ -100,12 +102,13 @@ def analyze_keypoints(kp: np.ndarray, fps: float, hand: str, stroke_type: str, r
     cols = [FEATURES.index(name) for name in DEFAULT_FEATURES]
     if np.isfinite(feat[start:end + 1, cols]).mean() < 0.6:
         return fail("low_pose_quality")
-    r = score_stroke(feat[start:end + 1], contact - start, ref)
+    r = score_stroke(feat[start:end + 1], contact - start, ref, max_deviations=None)
     if not np.isfinite(r.score):
         return fail("low_pose_quality")
     if quality["observed_fraction"] < WARN_ARM_FRACTION:
         out["warnings"].append("Some arm tracking was unclear. Treat this result with caution.")
     reported_scores = {k: round(v, 2) for k, v in r.feature_scores.items()}
+    findings = relevant_deviations(r.deviations, r.feature_scores)
     out["strokes"].append(dict(
         start_frame=int(start), contact_frame=int(contact), end_frame=int(end),
         score=round(r.score, 1),
@@ -115,7 +118,7 @@ def analyze_keypoints(kp: np.ndarray, fps: float, hand: str, stroke_type: str, r
         comparison=comparison_curves(feat[start:end + 1], contact - start, ref, reported_scores),
         feedback=[dict(feature=d.feature, phase=d.phase, direction=d.direction, size=round(d.size, 2),
                        unit={"wrist_height": "torso lengths", "timing": "seconds"}.get(d.feature, "degrees"),
-                       text=feedback_text(d), **coaching_advice(d, stroke_type)) for d in r.deviations],
+                       text=feedback_text(d), **coaching_advice(d, stroke_type)) for d in findings],
         pose_quality=quality,
     ))
     return out

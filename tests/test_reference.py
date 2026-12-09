@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from padel.reference import CONTACT_STEP, N_STEPS, align_to, build_reference, dtw, fill_nan, medoid, resample
+from padel.reference import CONTACT_STEP, N_STEPS, align_to, build_reference, dtw, fill_nan, medoid, resample, resample_positions
 
 
 def test_dtw_worked_example():
@@ -54,3 +54,20 @@ def test_build_reference_recovers_mean_and_floors_std():
 def test_align_to_shape():
     x = np.linspace(0, 3, 30)
     assert align_to(np.sin(x ** 1.1)[:, None], np.sin(x)[:, None]).shape == (30, 1)
+
+
+def test_resampling_retains_original_frame_positions():
+    positions = resample_positions(31, 18)
+    assert positions[[0, 39, 40, 59]] == pytest.approx([0, 17.55, 18, 30])
+    assert resample(np.arange(31, dtype=float)[:, None], 18)[:, 0] == pytest.approx(positions)
+
+
+def test_alignment_path_preserves_values_and_identifies_source_samples():
+    source = np.array([[0.0], [1.0], [1.0], [2.0]])
+    reference = np.array([[0.0], [1.0], [2.0]])
+    aligned, path = align_to(source, reference, return_path=True)
+    assert np.array_equal(aligned, align_to(source, reference))
+    assert path[0] == (0, 0) and path[-1] == (2, 3)
+    # Both source samples at 1 belong to reference step 1, not to source identity 1.
+    assert [i for j, i in path if j == 1] == [1, 2]
+    assert aligned[:, 0] == pytest.approx([0, 1, 2])

@@ -116,3 +116,28 @@ def test_timing_term_used_only_when_asked():
     feat, c = stroke_from(ref)
     assert "timing" not in score_stroke(feat, c, ref).feature_scores
     assert "timing" in score_stroke(feat, c, ref, use_timing=True).feature_scores
+
+
+@pytest.mark.parametrize("shift,source_step,expected_phase,old_score", [
+    (-9, 22, "before", 99.28862842585491),
+    (10, 55, "after", 99.28580905981634),
+    (0, 40, "at", 99.30089617044253),
+])
+def test_advice_phase_follows_source_motion_without_changing_score(shift, source_step, expected_phase, old_score):
+    # A strong timing cue forces an actual DTW shift. In the first two cases, the
+    # elbow finding lands in reference contact territory but came from another phase.
+    feat = np.zeros((N_STEPS, len(FEATURES)))
+    clock = FEATURES.index("shoulder_rotation")
+    feat[:, clock] = np.arange(N_STEPS) * 1000
+    feat[source_step, FEATURES.index("elbow_angle")] = 20
+    ref = dict(mean=np.zeros_like(feat), std=np.full_like(feat, 5),
+               scale=np.ones(len(FEATURES)), names=list(FEATURES))
+    ref["mean"][:, clock] = np.clip(np.arange(N_STEPS) + shift, 0, N_STEPS - 1) * 1000
+    ref["std"][:, clock] = 10000
+
+    result = score_stroke(feat, 40, ref, max_deviations=None)
+    elbow = next(d for d in result.deviations if d.feature == "elbow_angle")
+    assert elbow.phase == expected_phase
+    assert elbow.direction == "higher" and elbow.size == pytest.approx(20)
+    # Pre-fix scores: advice provenance must not alter the numerical comparison.
+    assert result.score == pytest.approx(old_score, abs=1e-10)

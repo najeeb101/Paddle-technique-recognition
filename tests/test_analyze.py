@@ -27,14 +27,16 @@ def player(T, swing_at=None):
     return kp
 
 
-def test_a_swing_gets_a_score_and_three_feedback_lines():
+def test_a_swing_gets_a_score_and_relevant_feedback():
     r = analyze_keypoints(player(150, swing_at=75), FPS, "right", "forehand", REF, clip="demo.mp4")
     assert r["failure"] is None and r["n_swings_found"] == 1
     s = r["strokes"][0]
     assert s["start_frame"] < s["contact_frame"] < s["end_frame"]
     assert abs(s["contact_frame"] - 75) <= 1                            # contact = fastest point of the sweep
     assert 0 <= s["score"] <= 100 and 0 <= s["confidence"] <= 1
-    assert len(s["feedback"]) == 3 and all(f["text"] for f in s["feedback"])
+    assert all(f["text"] for f in s["feedback"])
+    expected = {f for f, value in s["feature_scores"].items() if value < .90}
+    assert {f["feature"] for f in s["feedback"]} == expected
     json.dumps(r)                                                       # must be plain JSON for the server
 
 

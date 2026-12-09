@@ -1,12 +1,28 @@
-"""Player-facing explanations of the scorer's existing findings.
+"""Select relevant measured differences and explain them to the player.
 
-This module does not select findings, add fault thresholds or alter scores. Coaching cues are
+The display threshold does not alter scores or define coach-validated faults. Coaching cues are
 adapted from the primary sources recorded in docs/advice-sources.md. Image-plane shoulder/hip
 directions are deliberately not presented as measurements of 3D rotation or rotation timing.
 """
 from __future__ import annotations
 
+import math
+
 from .scoring import Deviation
+
+# Initial display threshold, not a coach-validated boundary between correct and incorrect.
+ADVICE_SCORE_LIMIT = 0.90
+
+
+def relevant_deviations(candidates: list[Deviation], feature_scores: dict[str, float]) -> list[Deviation]:
+    """Keep every below-threshold measurement, ordered from weakest to strongest.
+
+    Do not force advice for near-matching measurements or infer a quota from the overall score.
+    Missing/non-finite scores cannot support a recommendation.
+    """
+    supported = [d for d in candidates if (value := feature_scores.get(d.feature)) is not None
+                 and math.isfinite(value) and value < ADVICE_SCORE_LIMIT]
+    return sorted(supported, key=lambda d: feature_scores[d.feature])
 
 PHASES = {"before": "during preparation", "at": "around contact", "after": "during the follow-through"}
 

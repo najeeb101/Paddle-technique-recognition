@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .reference import N_STEPS, align_to, fill_nan, resample
+from .reference import N_STEPS, align_to, fill_nan, resample, resample_positions
 
 # wrist_speed is left out by default: contact is defined from the wrist speed peak, so it would be circular.
 DEFAULT_FEATURES = (
@@ -45,7 +45,7 @@ class Deviation:
 class Result:
     score: float                       # 0-100 similarity
     feature_scores: dict[str, float]   # 0-1 similarity per feature (and timing when the reference has it)
-    deviations: list[Deviation]        # the three lowest-scoring terms
+    deviations: list[Deviation]        # ranked terms, limited by max_deviations (default three)
     coverage: float                    # share of feature values that were measured (not gap-filled)
 
 
@@ -63,7 +63,7 @@ def step_weights(n: int = N_STEPS, window: tuple[int, int] = CONTACT_WINDOW) -> 
     return w
 
 
-def phase_of(step: int, window: tuple[int, int] = CONTACT_WINDOW) -> str:
+def phase_of(step: float, window: tuple[float, float] = CONTACT_WINDOW) -> str:
     return "before" if step < window[0] else "after" if step > window[1] else "at"
 
 
@@ -102,8 +102,12 @@ def combine(values, worst_mix: float = WORST_MIX, worst_k: int = WORST_K) -> flo
 
 def score_stroke(feat: np.ndarray, contact: int, ref: dict, features: tuple[str, ...] = DEFAULT_FEATURES,
                  softness: float = SOFTNESS, worst_mix: float = WORST_MIX, use_timing: bool = False,
-                 fps: float = 30.0) -> Result:
-    """(T,F) features of one stroke with contact at frame index `contact` -> Result against `ref`."""
+                 fps: float = 30.0, max_deviations: int | None = 3) -> Result:
+    """Score a stroke; request all ranked differences with max_deviations=None.
+
+    The default three preserves the existing standalone evaluation tools. The app requests
+    all candidates, then independently filters which differences merit coaching advice.
+    """
     names = ref["names"]
     cols = [names.index(f) for f in features]
     coverage = float(np.isfinite(feat[:, cols]).mean())
@@ -112,7 +116,8 @@ def score_stroke(feat: np.ndarray, contact: int, ref: dict, features: tuple[str,
     use = [c for c in cols if np.isfinite(seq[:, c]).all()]
     if not use:
         return Result(float("nan"), {}, [], coverage)
-    aligned = align_to(seq[:, use] / scale[use], ref["mean"][:, use] / scale[use]) * scale[use]
+    aligned, path = align_to(seq[:, use] / scale[use], ref["mean"][:, use] / scale[use], return_path=True)
+    aligned = aligned * scale[use]
     z = (aligned - ref["mean"][:, use]) / ref["std"][:, use]
     w = step_weights(len(z))
     per = {}
@@ -126,7 +131,17 @@ def score_stroke(feat: np.ndarray, contact: int, ref: dict, features: tuple[str,
     if np.isfinite(lead):
         zt = (lead - ref["timing_mean"]) / ref["timing_std"]
         per[TIMING] = float(similarity(zt, softness))
-    worst = sorted(per, key=per.get)[:3]
+    worst = sorted(per, key=per.get)
+    if max_deviations is not None:
+        worst = worst[:max_deviations]
+    # Phase labels follow the original clip, not the reference position DTW moved a
+    # measurement to. Preserve the same 30..50 phase convention on the unwarped timeline.
+    # A reference step can average several source samples; use their mean original frame.
+    source_frames = resample_positions(len(feat), contact, n=len(seq))
+    reference_steps, source_steps = np.asarray(path).T
+    source_at = (np.bincount(reference_steps, weights=source_frames[source_steps], minlength=len(z)) /
+                 np.bincount(reference_steps, minlength=len(z)))
+    source_window = tuple(source_frames[list(CONTACT_WINDOW)])
     devs = []
     for f in worst:
         if f == TIMING:
@@ -136,5 +151,6 @@ def score_stroke(feat: np.ndarray, contact: int, ref: dict, features: tuple[str,
         k = use.index(names.index(f))
         step = int(np.nanargmax(np.abs(z[:, k])))
         diff = float(aligned[step, k] - ref["mean"][step, use[k]])
-        devs.append(Deviation(f, phase_of(step), "higher" if diff > 0 else "lower", abs(diff), float(z[step, k])))
+        devs.append(Deviation(f, phase_of(source_at[step], source_window),
+                              "higher" if diff > 0 else "lower", abs(diff), float(z[step, k])))
     return Result(100.0 * combine(per.values(), worst_mix), per, devs, coverage)

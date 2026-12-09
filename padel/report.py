@@ -143,6 +143,8 @@ def build_report(result: dict, output: str | Path) -> Path:
             ]))
             story += [table, Spacer(1, 10)]
         story.append(para("Biggest differences from the pros", "heading"))
+        if not stroke.get("feedback"):
+            story.append(para("No major differences stood out in this clip."))
         for number, finding in enumerate(stroke.get("feedback", []), 1):
             block = [para(f"{number}. {finding.get('title', 'Focus for your next stroke')}", "heading"),
                      para(finding.get("observation") or finding.get("text", ""))]

@@ -8,7 +8,7 @@ takes seconds (delete the cache after changing pose.py). Writes <out>/results.js
 - single-stroke selection: selected main movement, ambiguous clips, tracking failures
 - normal vs intended error: scores per stroke type and the AUC between them (0.5 = no separation)
 - own vs other reference: does a good forehand score higher against forehand than against backhand
-- named faults: is the matching feature among the three feedback lines, against the chance of naming it at random
+- named faults: is the matching feature among the relevant feedback, compared with its actual feedback count
 The labels describe recording conditions, not coach-verified correct/incorrect technique. Exactly the
 same single-stroke selection and quality gates as the app run here; no fastest-swing fallback is used.
 No contact frame is labelled, so check the overlay videos (--overlay) by eye.
@@ -142,7 +142,8 @@ def analyse(rows: list[dict], clips_dir: Path, out: Path, pose, refs: dict, over
 
 def chance_named(k: int, n: int = len(DEFAULT_FEATURES), shown: int = 3) -> float:
     """Chance that at least one of k matching features is among `shown` features picked at random from n."""
-    k = min(k, n)
+    k = min(max(k, 0), n)
+    shown = min(max(shown, 0), n)
     return 1 - comb(n - k, shown) / comb(n, shown)
 
 
@@ -178,16 +179,20 @@ def summarise(records: list[dict]) -> str:
 
     faults = [x for x in records if x["row"]["form"] == "fault" and x["main"] is not None]
     if faults:
-        L += ["", "## Named faults", "", "Is a matching feature among the three feedback lines? "
-              "Chance = picking three of the nine scored features at random.", "",
+        L += ["", "## Named faults", "", "Is a matching feature among the displayed relevant advice? "
+              "Chance uses each clip's actual advice count and available scored features.", "",
               "| Fault | Clips | Named | Chance | Matching features |", "|---|---|---|---|---|"]
         for f, feats in FAULT_FEATURES.items():
             g = [x for x in faults if x["row"]["fault"] == f]
             if not g:
                 continue
             named = sum(any(d["feature"] in feats for d in x["main"]["feedback"]) for x in g)
-            k = len(feats & set(DEFAULT_FEATURES))
-            chance = f"{100 * chance_named(k):.0f}%" if k else "0% (timing is off in the scorer)"
+            chances = []
+            for x in g:
+                available = set(x["main"]["feature_scores"])
+                chances.append(chance_named(len(feats & available), n=len(available),
+                                            shown=len(x["main"]["feedback"])))
+            chance = f"{100 * np.mean(chances):.0f}%" if chances else "-"
             L.append(f"| {f} | {len(g)} | {named} | {chance} | {', '.join(sorted(feats))} |")
         unknown = sorted({x["row"]["fault"] for x in faults} - set(FAULT_FEATURES))
         if unknown:

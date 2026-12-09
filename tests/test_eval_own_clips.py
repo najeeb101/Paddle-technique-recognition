@@ -74,6 +74,9 @@ def test_pose_is_cached_between_runs(tmp_path):
 def test_chance_of_naming_a_feature():
     assert abs(ev.chance_named(1) - 3 / 9) < 1e-9
     assert ev.chance_named(9) == 1.0
+    assert ev.chance_named(1, shown=0) == 0
+    assert abs(ev.chance_named(1, shown=5) - 5 / 9) < 1e-9
+    assert ev.chance_named(0, n=0, shown=0) == 0
 
 
 def test_legacy_cache_without_observation_masks_is_rebuilt(tmp_path):
