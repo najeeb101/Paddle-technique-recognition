@@ -65,7 +65,7 @@ def failed(out: dict, code: str) -> dict:
 
 def analyze_keypoints(kp: np.ndarray, fps: float, hand: str, stroke_type: str, ref: dict, clip: str = "",
                       warnings=(), observed: np.ndarray | None = None,
-                      interpolated: np.ndarray | None = None) -> dict:
+                      interpolated: np.ndarray | None = None, contact_hint: dict | None = None) -> dict:
     """One intended stroke -> zero or one scored result, never a score for each speed peak.
 
     Production callers pass the masks from prepare_keypoints. Direct callers without masks
@@ -87,7 +87,8 @@ def analyze_keypoints(kp: np.ndarray, fps: float, hand: str, stroke_type: str, r
     # Apply precisely the same left/right corrections to the observation masks as to the joints.
     packed = fix_lr_all(np.concatenate([kp, observed[..., None], interpolated[..., None]], axis=-1))
     kp, observed, interpolated = packed[..., :3], packed[..., 3].astype(bool), packed[..., 4].astype(bool)
-    selection = select_stroke(kp, fps, hand, observed=observed)
+    selection = select_stroke(kp, fps, hand, observed=observed,
+                              contact_hint=contact_hint if stroke_type == "backhand" else None)
     out["selection"] = selection.diagnostics
     if selection.failure:
         return fail(selection.failure)
@@ -141,6 +142,7 @@ def analyze_clip(video: str | Path, hand: str, stroke_type: str, weights: str | 
     `progress` gets stage names; `pose(video, weights)` defaults to `padel.pose.clip_keypoints` (tests pass a fake).
     The result's `timings_s` holds seconds per stage, for the latency measurement.
     """
+    use_ball_cue = pose is None and stroke_type == "backhand"
     if pose is None:
         from .pose import clip_keypoints as pose
 
@@ -152,7 +154,12 @@ def analyze_clip(video: str | Path, hand: str, stroke_type: str, weights: str | 
     p = pose(video, weights)
     t1 = time.perf_counter()
     progress("analysis")
+    contact_hint = None
+    if use_ball_cue:
+        from .contact import ball_contact
+        contact_hint = ball_contact(video, p["keypoints"], p["fps"], hand)
     result = analyze_keypoints(p["keypoints"], p["fps"], hand, stroke_type, ref, clip=Path(video).name,
-                               warnings=p["warnings"], observed=p.get("observed"), interpolated=p.get("interpolated"))
+                               warnings=p["warnings"], observed=p.get("observed"), interpolated=p.get("interpolated"),
+                               contact_hint=contact_hint)
     result["timings_s"] = {"pose": round(t1 - t0, 2), "analysis": round(time.perf_counter() - t1, 2)}
     return result, p["keypoints"]

@@ -1,7 +1,7 @@
 """FastAPI server for the phone app (design.md sections 3.5 and 8). Start it with `py -m padel.server`.
 
-Jobs run one at a time in a background thread, so the pose model is loaded once. Uploaded videos are
-deleted after processing (design.md 8.3) unless `keep_uploads` is set.
+Jobs run one at a time in a background thread. Uploaded copies are deleted after processing;
+generated results expire after 24 hours without use. Explicit `keep_uploads` debug mode retains both.
 """
 from __future__ import annotations
 
@@ -19,10 +19,25 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
+from .cleanup import RESULT_TTL_S, cleanup_expired, touch_result
+
 ROOT = Path(__file__).resolve().parents[2]
 STATIC = Path(__file__).parent / "static"
 HANDS, STROKES = ("right", "left"), ("forehand", "backhand")
 VIDEO_EXT = {".mp4", ".mov", ".m4v", ".webm", ".avi", ".3gp"}
+
+
+class _ResultFileResponse(FileResponse):
+    """Keep result files protected through the complete response, including disconnects."""
+    def __init__(self, path, *, release, **kwargs):
+        super().__init__(path, **kwargs)
+        self.release = release
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self.release()
 
 
 def default_analyzer(weights):
@@ -42,18 +57,39 @@ def default_analyzer(weights):
     return run
 
 
-def create_app(analyzer=None, workdir=None, keep_uploads: bool = False) -> FastAPI:
+def create_app(analyzer=None, workdir=None, keep_uploads: bool = False, *,
+               result_ttl_s: float = RESULT_TTL_S, cleanup_interval_s: float = 600) -> FastAPI:
     """`analyzer(video, hand, stroke_type, job_dir, progress, skeleton_only) -> (result dict, overlay path or None)`."""
     workdir = Path(workdir or ROOT / "data" / "jobs")
+    if result_ttl_s <= 0 or cleanup_interval_s <= 0:
+        raise ValueError("Result retention and cleanup interval must be positive")
     if analyzer is None:
         analyzer = default_analyzer(os.environ.get("PADEL_WEIGHTS", ROOT.parent / "models" / "yolo11m-pose.pt"))
     jobs: dict[str, dict] = {}
     todo: queue.Queue = queue.Queue()
     lock = threading.Lock()
+    serving: dict[str, int] = {}
+    stop_cleanup = threading.Event()
+
+    def expire_results():
+        # Explicit debug retention keeps uploads and their associated outputs.
+        if keep_uploads:
+            return
+        with lock:
+            protected = {job for job, data in jobs.items() if data["state"] in {"queued", "running"}}
+            protected.update(job for job, count in serving.items() if count)
+            for job in cleanup_expired(workdir, protected, ttl_s=result_ttl_s):
+                jobs.pop(job, None)
+
+    def cleanup_worker():
+        while not stop_cleanup.wait(cleanup_interval_s):
+            expire_results()
 
     def update(job, **fields):
         with lock:
             jobs[job].update(fields)
+            if fields.get("state") in {"done", "error"}:
+                touch_result(workdir / job)
 
     def worker():
         while (item := todo.get()) is not None:
@@ -75,9 +111,16 @@ def create_app(analyzer=None, workdir=None, keep_uploads: bool = False) -> FastA
 
     @asynccontextmanager
     async def lifespan(app):
+        expire_results()
         threading.Thread(target=worker, daemon=True).start()
-        yield
-        todo.put(None)
+        cleaner = threading.Thread(target=cleanup_worker, daemon=True)
+        cleaner.start()
+        try:
+            yield
+        finally:
+            stop_cleanup.set()
+            cleaner.join()
+            todo.put(None)
 
     app = FastAPI(title="Padel technique", lifespan=lifespan)
 
@@ -85,7 +128,26 @@ def create_app(analyzer=None, workdir=None, keep_uploads: bool = False) -> FastA
         with lock:
             if job not in jobs:
                 raise HTTPException(404, "Unknown job")
+            touch_result(workdir / job)
             return dict(jobs[job])
+
+    def serve_file(job: str, path: Path, **kwargs):
+        with lock:
+            if job not in jobs:
+                raise HTTPException(404, "Unknown job")
+            serving[job] = serving.get(job, 0) + 1
+            touch_result(workdir / job)
+
+        def release():
+            with lock:
+                count = serving[job] - 1
+                if count:
+                    serving[job] = count
+                else:
+                    serving.pop(job)
+                touch_result(workdir / job)
+
+        return _ResultFileResponse(path, release=release, **kwargs)
 
     @app.get("/")
     def page():
@@ -101,6 +163,7 @@ def create_app(analyzer=None, workdir=None, keep_uploads: bool = False) -> FastA
         ext = Path(video.filename or "").suffix.lower()
         if not ((video.content_type or "").startswith("video/") or ext in VIDEO_EXT):
             raise HTTPException(400, "Please upload a video file.")
+        expire_results()
         job = uuid.uuid4().hex[:12]
         (workdir / job).mkdir(parents=True, exist_ok=True)
         path = workdir / job / f"upload{ext or '.mp4'}"
@@ -128,14 +191,14 @@ def create_app(analyzer=None, workdir=None, keep_uploads: bool = False) -> FastA
         j = get(job)
         if j["state"] != "done" or not j.get("video"):
             raise HTTPException(404, "No overlay video for this job")
-        return FileResponse(j["video"], media_type="video/mp4")
+        return serve_file(job, j["video"], media_type="video/mp4")
 
     @app.get("/download/video/{job}")
     def download_video(job: str):
         j = get(job)
         if j["state"] != "done" or not j.get("video"):
             raise HTTPException(404, "No overlay video for this job")
-        return FileResponse(j["video"], media_type="video/mp4", filename=f"padel-{job}.mp4")
+        return serve_file(job, j["video"], media_type="video/mp4", filename=f"padel-{job}.mp4")
 
     @app.get("/report/{job}")
     def report(job: str):
@@ -154,6 +217,6 @@ def create_app(analyzer=None, workdir=None, keep_uploads: bool = False) -> FastA
                 temporary.replace(target)
             finally:
                 temporary.unlink(missing_ok=True)
-        return FileResponse(target, media_type="application/pdf", filename=f"padel-{job}.pdf")
+        return serve_file(job, target, media_type="application/pdf", filename=f"padel-{job}.pdf")
 
     return app

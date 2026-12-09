@@ -97,7 +97,8 @@ def _contact_peak(kp: np.ndarray, observed: np.ndarray, wrist: np.ndarray, elbow
                          contact_refined=contact is not None and contact != a + original)
 
 
-def select_stroke(kp: np.ndarray, fps: float, hand: str, *, observed: np.ndarray | None = None) -> Selection:
+def select_stroke(kp: np.ndarray, fps: float, hand: str, *, observed: np.ndarray | None = None,
+                  contact_hint: dict | None = None) -> Selection:
     """Find a dominant sustained arm-motion episode; return zero or one window.
 
     Wrist motion is primary, elbow motion supplies independent support during occlusion. Both
@@ -161,12 +162,24 @@ def select_stroke(kp: np.ndarray, fps: float, hand: str, *, observed: np.ndarray
     c, contact_details = _contact_peak(kp, observed, wrist, elbow, best["start"], best["end"] + 1,
                                        fps, hand, high)
     details.update(contact_details)
+    ball_supported = False
+    if contact_hint is not None:
+        h = contact_hint["frame"]
+        # Refine an existing episode, including its short quiet pauses. The wrist need not
+        # be fastest at impact. No ball hint can create an episode or select outside it.
+        ball_supported = (best["start"] <= h <= best["end"] and known[h])
+        details["ball_contact"] = dict(contact_hint, used=bool(ball_supported))
+        if ball_supported:
+            c = h
+            details["contact_refined"] = c != details["initial_contact_frame"]
     if c is None:
         return Selection(failure="unclear_swing", diagnostics=details)
     a = max(0, best["start"] - round(0.1 * fps), c - round(0.7 * fps))
     b = min(len(kp) - 1, best["end"] + round(0.1 * fps), c + round(0.7 * fps))
     details["selected_contact_frame"] = c
     details["anchor_source"] = "wrist" if np.isfinite(wrist[c]) and wrist[c] >= 1.5 * np.nan_to_num(elbow[c]) else "elbow"
+    if ball_supported:
+        details["anchor_source"] = "ball_trajectory"
     return Selection((a, c, b), diagnostics=details)
 
 

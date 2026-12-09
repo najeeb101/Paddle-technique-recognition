@@ -94,6 +94,21 @@ def test_batch_does_not_pick_the_fastest_of_multiple_scored_candidates():
     assert ev.main_stroke({"strokes": [{"contact_frame": 1}, {"contact_frame": 2}]}, None, "right", 30) is None
 
 
+def test_cached_backhand_analysis_uses_the_same_video_timing_cue_as_the_app(tmp_path, monkeypatch):
+    clips = make_set(tmp_path)
+    rows = [r for r in ev.read_log(clips) if r["stroke"] == "backhand"]
+    calls = []
+    def hint(video, kp, fps, hand):
+        calls.append(video.name)
+        return dict(frame=73)
+    monkeypatch.setattr(ev, "ball_contact", hint)
+    pose = lambda _: dict(keypoints=player(150, 75), fps=30, warnings=[])
+    first = ev.analyse(rows, clips, tmp_path / "out", pose, REFS)
+    cached = ev.analyse(rows, clips, tmp_path / "out", None, REFS)
+    assert first[0]["main"]["contact_frame"] == cached[0]["main"]["contact_frame"] == 73
+    assert calls == ["c.mp4", "c.mp4"]
+
+
 def test_log_accepts_normal_and_intended_error_labels(tmp_path):
     clips = make_set(tmp_path)
     path = clips / "clips.csv"

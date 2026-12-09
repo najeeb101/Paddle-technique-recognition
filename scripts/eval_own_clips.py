@@ -29,6 +29,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from padel.analyze import MAX_CLIP_S, analyze_keypoints, clip_seconds  # noqa: E402
+from padel.contact import ball_contact  # noqa: E402
 from padel.faults import auc  # noqa: E402
 from padel.scoring import DEFAULT_FEATURES, load_reference  # noqa: E402
 
@@ -122,8 +123,11 @@ def analyse(rows: list[dict], clips_dir: Path, out: Path, pose, refs: dict, over
             continue
         p = cached_pose(video, out / "keypoints", pose)
         kp, fps = p["keypoints"], p["fps"]
+        # Pose caches remain valid; recompute the independent video cue so app and batch
+        # analysis use the same backhand timing without caching a stale contact decision.
+        hint = ball_contact(video, kp, fps, r["hand"]) if r["stroke"] == "backhand" else None
         res = analyze_keypoints(kp, fps, r["hand"], r["stroke"], refs[r["stroke"]], clip=r["clip"], warnings=p["warnings"],
-                                observed=p["observed"], interpolated=p["interpolated"])
+                                observed=p["observed"], interpolated=p["interpolated"], contact_hint=hint)
         main = main_stroke(res, kp, r["hand"], fps)
         other_score = None
         if main is not None:

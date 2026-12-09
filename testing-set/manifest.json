@@ -1,0 +1,55 @@
+{
+  "description": "Selected original clips from the four Safari result tabs; byte-identical copies, without generated skeleton overlays.",
+  "selected_on": "2026-12-09",
+  "score_note": "Observed local-version similarity scores, not ground-truth technique labels or fixed test assertions.",
+  "clips": [
+    {
+      "file": "backhand/professional.MP4",
+      "stroke": "backhand",
+      "hand": "right",
+      "recording_context": "professional example",
+      "original_filename": "backhand1-00.00.02.818-00.00.04.442-seg2.MP4",
+      "original_project_path": "Videos/Pro examples/Backhand1/backhand1-00.00.02.818-00.00.04.442-seg2.MP4",
+      "bytes": 1839948,
+      "sha256": "0b429b97cded03c7eec1dc47c98284fbe95f1183edbf03aa4fcdaad9d2cf3ed8",
+      "observed_score": 89.3,
+      "observed_pose_confidence": 0.86
+    },
+    {
+      "file": "backhand/team-intended-error.MOV",
+      "stroke": "backhand",
+      "hand": "right",
+      "recording_context": "team intended-error attempt",
+      "original_filename": "Backhand_Intended_error-00.02.17.987-00.02.20.726-seg12.MOV",
+      "original_project_path": "Videos/Our examples/Backhand/Intended error/Backhand_Intended_error-00.02.17.987-00.02.20.726-seg12.MOV",
+      "bytes": 11409180,
+      "sha256": "1adee1589650968197d3917cea820eed30cbc77c8f175c9c78a140fd4e95e889",
+      "observed_score": 78.2,
+      "observed_pose_confidence": 0.91
+    },
+    {
+      "file": "forehand/team-intended-error.MOV",
+      "stroke": "forehand",
+      "hand": "right",
+      "recording_context": "team intended-error attempt",
+      "original_filename": "Forehand_intended_error-00.01.11.397-00.01.14.663-seg6.MOV",
+      "original_project_path": "Videos/Our examples/Forehand/Intended error/Forehand_intended_error-00.01.11.397-00.01.14.663-seg6.MOV",
+      "bytes": 13675012,
+      "sha256": "d21042ff9ea6b7b0b17f15ede5a47636001159b30b6b70556d5a94798b427bf7",
+      "observed_score": 81.1,
+      "observed_pose_confidence": 0.53
+    },
+    {
+      "file": "forehand/professional.MP4",
+      "stroke": "forehand",
+      "hand": "right",
+      "recording_context": "professional example",
+      "original_filename": "forehand-00.00.08.067-00.00.10.076-seg05.MP4",
+      "original_project_path": "Videos/Pro examples/Forehand/forehand-00.00.08.067-00.00.10.076-seg05.MP4",
+      "bytes": 1662426,
+      "sha256": "65750cc46ac1bb7a4fb3f5e61a6cf07c5c51a9dd3b4c4f6a80ee404841f5491a",
+      "observed_score": 91.5,
+      "observed_pose_confidence": 0.97
+    }
+  ]
+}

@@ -3,7 +3,8 @@
 The app accepts a clip containing one intended forehand or backhand and returns zero or one scored
 stroke. A future continuous-video splitter can call the same analyser per segment. Multiple speed
 peaks are motion evidence, not multiple scored swings. No compulsory preparation or follow-through
-phase, automatic stroke-type classifier, or ball-contact detector has been added.
+phase or automatic stroke-type classifier has been added. Backhands can use the optional
+visible-ball timing cue described below; forehands retain their existing motion-only path.
 
 ## Observation and gap handling
 
@@ -64,12 +65,37 @@ The correction is deliberately limited:
 
 This is a conservative guard against a particular uncertain-return failure, not a semantic classifier
 of forward swing versus recovery. Well-tracked recovery can still be a difficult case. No compulsory
-preparation or follow-through, fixed image direction, ball tracker or professional-score-based choice
-has been introduced. It cannot prove the precise physical collision time.
+preparation or follow-through, fixed image direction or professional-score-based choice is used by
+this guard. It cannot prove the precise physical collision time.
 
 Diagnostics include `initial_contact_frame`, `contact_candidates` with original/adjusted supports
 and reduced joint indices, `contact_refined`, and `selected_contact_frame`. Episode `contact` values
 are provisional peaks; `selected_contact_frame` and the final window hold the final decision.
+
+### Optional visible-ball cue for backhands
+
+Crossed-arm pose errors can create a recovery speed peak even without a missing-joint run.
+`contact.ball_contact` therefore checks a second cue for backhands only, using the original video:
+
+- Find small compact yellow-green regions in a bounded area around the tracked player's upper
+  body, then associate them by motion and reasonably stable size. Large shirt regions and static
+  balls cannot supply the required moving trajectory. A short occlusion is allowed.
+- Fit smooth flight with and without a sudden velocity change. Three observations on each side,
+  a fit error below 0.025 torso lengths, a velocity change above 3 torso lengths/second, and an
+  eightfold fit improvement are required. Half-frame fits handle impacts between decoded frames.
+- The fitted event must be within 1.5 torso lengths of the racket hand. Multiple distinct plausible
+  events make the cue ambiguous, so no hint is returned. These are initial geometric heuristics,
+  not a trained ball model or calibrated probability of contact.
+- A hint can refine only the dominant arm-motion episode already selected by the existing code.
+  It cannot create a stroke, resolve equally strong episodes, or bypass any scoring quality gate.
+  A short quiet pause within the episode is allowed; wrist speed need not peak at physical impact.
+- If the ball is unsuitable, hidden, too blurred, not yellow-green, or ambiguous, the existing
+  wrist/elbow estimate is retained. This is not guaranteed contact detection for arbitrary footage.
+
+No pose-model settings, joint cleaning, score weights, softness, DTW or references are changed.
+Scores and advice can change because a corrected anchor selects the appropriate action window.
+Diagnostics record `ball_contact` and its `used` flag, plus `anchor_source=ball_trajectory` when used.
+No ball data or extra video copies are written by this cue. The local scan adds processing time.
 
 ## Independent scoring eligibility
 
