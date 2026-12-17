@@ -1,7 +1,6 @@
 __pycache__/
 .pytest_cache/
 data/
-*.mp4
 
 # Local court recordings
 /Videos/
